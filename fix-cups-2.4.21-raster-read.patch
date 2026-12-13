@@ -1,0 +1,63 @@
+--- a/rasterfilter.c	2026-12-14 02:24:13.255764948 +0300
++++ b/rasterfilter.c	2026-12-14 02:24:13.255787060 +0300
+@@ -516,6 +516,17 @@
+ 	return err;
+ }
+ 
++static void readRasterLines(cups_raster_t *ras, unsigned char *dst, unsigned int bytesPerLine, unsigned int lines)
++{
++	unsigned int i;
++	for (i = 0; i < lines; i++) {
++		if (cupsRasterReadPixels(ras, dst + (size_t)i * bytesPerLine, bytesPerLine) != bytesPerLine) {
++			memset(dst + (size_t)i * bytesPerLine, 0xff, (size_t)(lines - i) * bytesPerLine);
++			break;
++		}
++	}
++}
++
+ int getBandData(cups_raster_t *ras, unsigned char **pBandBuf, cups_page_header2_t header, cups_page_header2_t* updatedHeader, int nowBand, int bandHeight)
+ {
+ 	int ret = DEF_NO_ERR;
+@@ -561,7 +572,7 @@
+ 			{
+ 				int lastFillWhiteLines = y_offsetLines - now_y_pos;
+ 				memset( *pBandBuf, 0xff, imageWidthBytesPerLine * lastFillWhiteLines );
+-				cupsRasterReadPixels(ras, *pBandBuf+(imageWidthBytesPerLine * lastFillWhiteLines), imageWidthBytesPerLine * (bandHeight - lastFillWhiteLines) );
++				readRasterLines(ras, *pBandBuf+(imageWidthBytesPerLine * lastFillWhiteLines), imageWidthBytesPerLine, (bandHeight - lastFillWhiteLines) );
+ 			}
+ 			else
+ 			{
+@@ -577,12 +588,12 @@
+ 			unsigned int remainingImageLines = (y_offsetLines + imageHeight_pixels) - now_y_pos;
+ 			if ((remainingImageLines / bandHeight) == 0)
+ 			{
+-				cupsRasterReadPixels(ras, *pBandBuf, imageWidthBytesPerLine * remainingImageLines);
++				readRasterLines(ras, *pBandBuf, imageWidthBytesPerLine, remainingImageLines);
+ 				memset( *pBandBuf+(imageWidthBytesPerLine * remainingImageLines), 0xff, imageWidthBytesPerLine * (bandHeight - remainingImageLines));
+ 			}
+ 			else
+ 			{
+-				cupsRasterReadPixels(ras, *pBandBuf, imageWidthBytesPerLine * bandHeight);
++				readRasterLines(ras, *pBandBuf, imageWidthBytesPerLine, bandHeight);
+ 			}
+ 		}
+ 
+@@ -590,7 +601,7 @@
+ 	}
+ 	else
+ 	{
+-		cupsRasterReadPixels(ras, *pBandBuf, imageWidthBytesPerLine * bandHeight);
++		readRasterLines(ras, *pBandBuf, imageWidthBytesPerLine, bandHeight);
+ 	}
+ 
+ 	if( pageWidth_pixels > imageWidth_pixels )
+@@ -778,7 +789,8 @@
+ 						}
+ 						debuglog(INDENT_NONE, " # Total Band Num = %d # \n", totalBandNum);
+ 
+-						pBandBuf = (unsigned char*)malloc( header.cupsBytesPerLine * BAND_HEIGHT) ;
++						pBandBuf = (unsigned char*)malloc( (size_t)header.cupsBytesPerLine * BAND_HEIGHT );
++						if (pBandBuf != NULL) memset(pBandBuf, 0xff, (size_t)header.cupsBytesPerLine * BAND_HEIGHT);
+ 						if(pBandBuf == NULL)
+ 						{
+ 							err = DEF_ERR;

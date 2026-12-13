@@ -10,7 +10,7 @@ pkgname='cnrdrvcups-sfp'
 _pkgver='5.10';  _dl='0/0100005950/11'
 
 pkgver="${_pkgver}"
-pkgrel='1'
+pkgrel='2'
 pkgdesc='Canon UFRII LT Printer Driver for Linux (LBP112/912, LBP113/913, LBP151dw, LBP6030/LBP6040/LBP6018L, LBP6230/LBP6240, LBP7100C/LBP7110C, LBP8100)'
 arch=('x86_64' 'aarch64')
 # Direct links to the download reference go bad on the next version. We want something that will persist for a while.
@@ -33,11 +33,17 @@ options=('!emptydirs' '!strip' '!libtool' '!lto')
 
 source=(  "https://gdlp01.c-wss.com/gds/${_dl}/linux-UFRIILT-drv-v${_pkgver//\./}-m17n.tar.gz"
                 replace_incorrect_int_with_char.patch
+                fix-cups-2.4.21-raster-read.patch
+                cnrdrvcups-sfp.tmpfiles
 )
 md5sums=('9f42743e4b030e8560163858711914f0'
-         '8bc26ff46bf5877b5800b77685d5d917')
+         '8bc26ff46bf5877b5800b77685d5d917'
+         '24ed813ac47f7a6a667306c7d78f034c'
+         'c134b4e1758fafa253dd6411a2163fd6')
 sha512sums=('4e00e2183d872a46f2da3c5b6cfb0fc24adb84266bfa9c03d939ee836a66e663898f539c572eacef368774abcf8594d51aea9712e730fd396754ef7e948b5e04'
-            '1d118eeee1ce069b59db00cba5b534986ccbd1da3a9c4a4ba6892be4a478c2dac4bd83dae1b2dd28f0e58a145609c60940cd661fee87d025a12f856e161b1f65')
+            '1d118eeee1ce069b59db00cba5b534986ccbd1da3a9c4a4ba6892be4a478c2dac4bd83dae1b2dd28f0e58a145609c60940cd661fee87d025a12f856e161b1f65'
+            '5da093ced336ea94f9945aeeb81fa7c066e31c71a20c6e49c58afac73bff4b3e44731b823aa22a715cd4577b1b1d5b3ae95a483663fefa3618d044b24972b5f5'
+            '9187421b4d1dadbc7094979ca6f77f2d495675c661453c9b26034492821a8e0b7ec1372374c943219dd9a4062a414dc3ba988d0ae4d2d2ad00b19675690e5ea9')
 
 # Canon provides the sourcecode in a tarball within the dowload and we need to extract the code manually
 # In order to keep the $srcdir structure tidy we put the extracted files in "extracted-${pkgname}-${_pkgver}" aka _srcdir
@@ -66,6 +72,9 @@ prepare() {
 
     # fix execjob.c:1154:108: error: passing argument 3 of 'add_param_int' makes integer from pointer without a cast
     patch --directory="${srcdir}"/$_srcdir/$_driver_dir/cngplp/cngplpmod/ --forward --input="$srcdir"/replace_incorrect_int_with_char.patch
+
+    # fix CUPS 2.4.21 cupsRasterReadPixels strict single-line length check
+    patch --directory="${srcdir}"/$_srcdir/$_common_dir/rasterfilter/ --forward -p1 --input="$srcdir"/fix-cups-2.4.21-raster-read.patch
 
     # the autogen.sh files from canon target an old automake/autoconf version
     # autoreconf converts them to a form compatible with archlinux autoconf/automake
@@ -170,6 +179,8 @@ package() {
     env "${_vars[@]}" \
     RPM_BUILD_ROOT="${pkgdir}" \
     sh 'make.install.Arch'
+
+    install -Dpm644 "${srcdir}/cnrdrvcups-sfp.tmpfiles" "${pkgdir}/usr/lib/tmpfiles.d/${pkgname}.conf"
 
     # copy icons
     install -Dpm644 "cnrdrvcups-utility-${_pkgver}"/data/cnsetuputil.png "${pkgdir}"/usr/share/icons/hicolor/128x128/apps/cnsetuputil2l.png
